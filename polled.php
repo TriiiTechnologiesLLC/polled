@@ -3,21 +3,21 @@
  * Plugin Name: Poll Plugin
  * Plugin URI: https://triii.org/plugins/wp-poll-plugin
  * Description: Create and manage customizable polls with real-time results
- * Version: 1.1.3
+ * Version: 1.1.4
  * Author: Triii Technologies LLC
  * License: GPL v2 or later
  */
 
 if (!defined('ABSPATH')) exit;
 
-define('WP_POLL_PLUGIN_VERSION', '1.1.3');
+define('WP_POLL_PLUGIN_VERSION', '1.1.4');
 define('WP_POLL_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('WP_POLL_PLUGIN_BASENAME', plugin_basename(__FILE__));
 
 class WP_Poll_Plugin
 {
 
-    private $db_version = '1.0.4';
+    private $db_version = '1.1.4';
 
     public function __construct()
     {
@@ -469,7 +469,7 @@ $('.wp-poll-container[data-poll-id=\"'+id+'\"]').html(html);
         $option_id = absint($_POST['option_id'] ?? 0);
 
         // Basic sanity check – you can add more validation if you like.
-        if ($poll_id <= 0 || $option_id <= 0) {
+        if ($poll_id <= 0 || $option_id < 0) {
             wp_send_json_error(__('Invalid poll or option ID.', 'your-textdomain'));
         }
 
