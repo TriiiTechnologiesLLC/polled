@@ -3,7 +3,7 @@
  * Plugin Name: Poll Plugin
  * Plugin URI: https://triii.org/plugins/wp-poll-plugin
  * Description: Create and manage customizable polls with real-time results
- * Version: 1.1.4
+ * Version: 1.1.6
  * Author: Triii Technologies LLC
  * License: GPL v2 or later
  */
@@ -451,6 +451,61 @@ $('.wp-poll-container[data-poll-id=\"'+id+'\"]').html(html);
 ";
 
     }
+    private function sanitize_single_ip($input) {
+        // Sanitize to remove any surrounding characters
+        $ip = sanitize_text_field(trim($input));
+
+        // Validate IP format (Prevents SQL injection or invalid data)
+        if (filter_var($ip, FILTER_VALIDATE_IP)) {
+            return $ip;
+        }
+
+        return false;
+    }
+
+    private function get_client_ip() {
+        // Priority order for proxy headers.
+        // If running behind a proxy, ensure your server strips these headers
+        // from untrusted connections to prevent spoofing.
+
+        // 1. Check X-Real-IP (Common with Nginx/HAProxy)
+        if (!empty($_SERVER['HTTP_X_REAL_IP'])) {
+            $ip = $this->sanitize_single_ip($_SERVER['HTTP_X_REAL_IP']);
+            if ($ip) {
+                return $ip;
+            }
+        }
+
+        // 2. Check X-Forwarded-For (Can contain a list: "client, proxy1, proxy2")
+        if (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+            // Get the first IP in the chain (the original client)
+            $ips = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']);
+            $client_ip = trim($ips[0]);
+            $ip = $this->sanitize_single_ip($client_ip);
+            if ($ip) {
+                return $ip;
+            }
+        }
+
+        // 3. Check Client-IP (Some older proxies/load balancers)
+        if (!empty($_SERVER['HTTP_CLIENT_IP'])) {
+            $ip = $this->sanitize_single_ip($_SERVER['HTTP_CLIENT_IP']);
+            if ($ip) {
+                return $ip;
+            }
+        }
+
+        // 4. Fallback to REMOTE_ADDR (Direct connection or fallback)
+        if (!empty($_SERVER['REMOTE_ADDR'])) {
+            $ip = $this->sanitize_single_ip($_SERVER['REMOTE_ADDR']);
+            if ($ip) {
+                return $ip;
+            }
+        }
+
+        // Default fallback
+        return '127.0.0.1';
+    }
 
     /**
      * Handles an AJAX poll submission.
@@ -474,7 +529,7 @@ $('.wp-poll-container[data-poll-id=\"'+id+'\"]').html(html);
         }
 
         // 3. Get the visitor's IP address.
-        $ip_address = sanitize_text_field($_SERVER['REMOTE_ADDR']);
+        $ip_address = sanitize_text_field($this->get_client_ip());
 
         // 4. Check if this IP has already voted on this poll.
         $existing_vote = $wpdb->get_var(
@@ -599,7 +654,7 @@ GROUP BY option_id",
         }
 
         // Grab the visitor's IP (the same logic you use in submit_poll()).
-        $ip_address = sanitize_text_field($_SERVER['REMOTE_ADDR']);
+        $ip_address = sanitize_text_field($this->get_client_ip());
 
         global $wpdb;
 
