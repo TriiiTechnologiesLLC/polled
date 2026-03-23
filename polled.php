@@ -3,7 +3,7 @@
  * Plugin Name: Poll Plugin
  * Plugin URI: https://triii.org/plugins/wp-poll-plugin
  * Description: Create and manage customizable polls with real-time results
- * Version: 1.1.6
+ * Version: 1.1.7
  * Author: Triii Technologies LLC
  * License: GPL v2 or later
  */
@@ -42,6 +42,7 @@ class WP_Poll_Plugin
         add_action('wp_ajax_nopriv_get_poll_results', [$this, 'get_poll_results']);
 
         add_shortcode('wp_poll', [$this, 'display_poll_shortcode']);
+        add_shortcode('wp_poll_results', [$this, 'display_poll_results_shortcode']);
 
     }
 
@@ -631,6 +632,90 @@ GROUP BY option_id",
             'total_votes' => $total
         ]);
 
+    }
+
+    public function display_poll_results_shortcode($atts)
+    {
+        $atts = shortcode_atts(['id' => 0], $atts);
+        $poll = get_post($atts['id']);
+
+        if (!$poll) {
+            return '';
+        }
+
+        $options = get_post_meta($poll->ID, 'poll_options', true);
+        if (!is_array($options)) {
+            return '';
+        }
+
+        // Grab the visitor's IP (the same logic you use in submit_poll()).
+        $ip_address = sanitize_text_field($this->get_client_ip());
+
+        global $wpdb;
+
+        // 1️⃣  Does this visitor already have a vote for this poll?
+        $has_voted = $wpdb->get_var(
+            $wpdb->prepare(
+                "
+            SELECT COUNT(*) FROM {$wpdb->prefix}poll_votes
+            WHERE poll_id = %d
+              AND (ip_address = %s OR user_id = %d)
+            ",
+                $poll->ID,
+                $ip_address,
+                is_user_logged_in() ? get_current_user_id() : 0
+            )
+        );
+
+        ob_start();
+
+        echo '<div class="wp-poll-container" data-poll-id="' . esc_attr($poll->ID) . '">';
+            $votes = $wpdb->get_results(
+                $wpdb->prepare(
+                    "
+                SELECT option_id, COUNT(*) AS cnt
+                FROM {$wpdb->prefix}poll_votes
+                WHERE poll_id = %d
+                GROUP BY option_id
+                ",
+                    $poll->ID
+                ),
+                ARRAY_A
+            );
+
+            // Convert to an easy‑to‑read map: option_id => count.
+            $vote_counts = [];
+            foreach ($votes as $row) {
+                $vote_counts[(int)$row['option_id']] = (int)$row['cnt'];
+            }
+
+            // Total votes – used for percentages.
+            $total_votes = array_sum($vote_counts);
+
+            echo '<div class="wp-poll-results">';
+            echo '<h4>' . esc_html__('Poll results', 'your-textdomain') . '</h4>';
+
+            foreach ($options as $i => $opt) {
+                $cnt = $vote_counts[$i] ?? 0;
+                $pct = $total_votes ? round(($cnt / $total_votes) * 100, 1) : 0;
+                $bar = esc_attr($pct); // percentage for the CSS bar
+
+                echo '<div class="wp-poll-result">';
+                echo '<span class="wp-poll-option">' . esc_html($opt) . '</span>';
+
+                // Simple horizontal bar.
+                echo '<div class="wp-poll-bar" style="width:' . $bar . '%;"></div>';
+
+                // Optional: show numbers.
+                echo '<span class="wp-poll-count">' . esc_html($cnt) . ' (' . esc_html($pct) . '%)</span>';
+                echo '</div>';
+            }
+
+            echo '</div>'; // .wp-poll-results
+
+        echo '</div>'; // .wp-poll-container
+
+        return ob_get_clean();
     }
 
     /**
