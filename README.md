@@ -1,10 +1,10 @@
-# WordPress Poll Plugin
+# Polled
 
 ![Version](https://img.shields.io/badge/version-1.1.7-blue.svg)
 ![License](https://img.shields.io/badge/license-GPL%20v2-orange.svg)
 ![WordPress](https://img.shields.io/badge/WordPress-%3E%3D5.0-green.svg)
 
-**WordPress Poll Plugin** is a lightweight, customizable solution for creating and managing polls within your WordPress site. It features real-time results, IP-based voting protection, and flexible settings to control how your users interact with your surveys.
+**Polled** is a lightweight, customizable solution for creating and managing polls within your WordPress site. It features real-time results, IP-based voting protection, and flexible settings to control how your users interact with your surveys.
 
 ## ✨ Features
 
